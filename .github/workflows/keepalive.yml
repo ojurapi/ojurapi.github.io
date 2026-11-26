@@ -1,0 +1,26 @@
+name: Garder Supabase actif
+
+# Envoie une petite requête à Supabase deux fois par semaine (lundi et jeudi)
+# pour éviter la mise en pause automatique du projet gratuit.
+on:
+  schedule:
+    - cron: '17 6 * * 1,4'
+  workflow_dispatch: {}
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Requête légère vers Supabase
+        env:
+          URL: https://sepjarreurokrungruab.supabase.co
+          KEY: sb_publishable_9WGnmqLpP9ZAL9RT14oMHQ_4Qy_N4tM
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 \
+            -H "apikey: $KEY" \
+            "$URL/rest/v1/ojurapi_data?select=user_id&limit=1")
+          echo "Réponse Supabase : HTTP $code"
+          # échec (donc e-mail de GitHub) si la réponse n'est pas un succès
+          [ "$code" -ge 200 ] && [ "$code" -lt 300 ]
