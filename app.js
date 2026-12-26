@@ -258,14 +258,39 @@ VIEWS.accueil = () => {
   return { title: "O Jur'Api", html, actions: '<button data-act="homeEdit">✎ Personnaliser</button>' };
 };
 
+/* vraie carte (Leaflet + OpenStreetMap) ; plan schématique hors ligne */
+function apiaryMapAfter() {
+  const box = $('#apMap'); if (!box) return;
+  const pts = db.apiaries.filter(a => a.lat != null && a.lng != null);
+  const fallback = () => { if (ui.apMap) { try { ui.apMap.remove(); } catch (e) { /* ignore */ } ui.apMap = null; } const b = $('#apMap'); if (b) b.outerHTML = mapSvg(pts); };
+  if (navigator.onLine === false) { fallback(); return; }
+  ensureLeaflet().then(() => {
+    if (!document.body.contains(box) || ui.apMap) return;
+    const map = L.map(box, { zoomControl: true }); ui.apMap = map;
+    const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
+    let loaded = 0, bad = 0;
+    tiles.on('tileload', () => { loaded++; });
+    tiles.on('tileerror', () => { if (++bad >= 3 && !loaded) fallback(); });
+    const key = pts.map(a => a.id + '|' + a.lat + '|' + a.lng).join(';');
+    if (ui.apView && ui.apView.key === key) map.setView(ui.apView.c, ui.apView.z);
+    else map.fitBounds(L.latLngBounds(pts.map(a => [a.lat, a.lng])), { padding: [45, 45], maxZoom: 15 });
+    map.on('moveend', () => { ui.apView = { key, c: map.getCenter(), z: map.getZoom() }; });
+    pts.forEach(a => {
+      const n = db.hives.filter(h => h.apiaryId === a.id && h.status !== 'morte' && h.status !== 'vendue').length;
+      L.marker([a.lat, a.lng], { icon: L.divIcon({ className: 'apin', html: '<div class="apin-c">' + n + '</div><div class="apin-l">' + esc(a.name) + '</div>', iconSize: [30, 30], iconAnchor: [15, 15] }), title: a.name })
+        .on('click', () => { location.hash = '#/rucher/' + a.id; }).addTo(map);
+    });
+    setTimeout(() => { if (ui.apMap === map) { try { map.invalidateSize(); } catch (e) { /* ignore */ } } }, 60);
+  }).catch(fallback);
+}
 VIEWS.ruchers = () => {
   const list = db.apiaries.slice().sort((a, b) => nat(a.name, b.name));
-  let html = list.length ? mapSvg(list) : '';
+  let html = list.some(a => a.lat != null && a.lng != null) ? '<div id="apMap" class="apmap"></div><p class="hint">Touchez un rucher pour l’ouvrir. Fond de carte OpenStreetMap (internet requis ; hors ligne, un plan schématique s’affiche).</p>' : '';
   html += list.length ? '<h2>Mes ruchers</h2>' + list.map(a => {
     const n = db.hives.filter(h => h.apiaryId === a.id && h.status !== 'morte' && h.status !== 'vendue').length;
     return '<a class="item" href="#/rucher/' + a.id + '"><div class="grow"><div class="t">' + apDot(a) + esc(a.name) + '</div><div class="s">' + n + ' ruche' + (n > 1 ? 's' : '') + (a.lat != null ? ' · position enregistrée' : '') + '</div></div><span class="chev">›</span></a>';
   }).join('') : empty('Aucun rucher', 'Touchez « + Rucher » pour créer le premier.');
-  return { title: 'Ruchers', html, actions: '<button data-act="addApiary">+ Rucher</button>' };
+  return { title: 'Ruchers', html, actions: '<button data-act="addApiary">+ Rucher</button>', after: apiaryMapAfter };
 };
 
 VIEWS.rucher = id => {
@@ -1410,6 +1435,7 @@ function paintSync() {
 const TABS = { recoltes: 'plus', varroa: 'plus', accueil: 'accueil', ruchers: 'ruchers', rucher: 'ruchers', ruches: 'ruches', ruche: 'ruches', scan: 'scan', plus: 'plus', taches: 'plus', reines: 'plus', hausses: 'plus', etiquettes: 'plus' };
 function render(keepScroll) {
   stopCam();
+  if (ui.apMap) { try { ui.apMap.remove(); } catch (e) { /* ignore */ } ui.apMap = null; }
   const parts = (location.hash || '#/accueil').replace(/^#\//, '').split('/');
   const route = VIEWS[parts[0]] ? parts[0] : 'accueil';
   const out = VIEWS[route](parts[1]) || {};

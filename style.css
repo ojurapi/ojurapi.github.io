@@ -263,3 +263,9 @@ body.hasdock main{padding-bottom:130px}
 #hrows .hr{border:1px solid var(--line);border-radius:14px;padding:8px 10px;margin:8px 0;background:var(--card)}
 #hrows .hrr{display:flex;gap:10px}#hrows .hrr>div{flex:1}
 #hrows .htot{text-align:center;font-size:18px;margin:10px 0 2px}
+
+/* carte des ruchers */
+.apmap{height:340px;border-radius:18px;overflow:hidden;border:1px solid var(--line);margin:0 0 6px;z-index:0}
+.apin{background:none;border:0}
+.apin-c{width:30px;height:30px;border-radius:50%;background:#d99a1c;border:3px solid #7a4f00;color:#2b1a00;font-weight:800;font-size:14px;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.45)}
+.apin-l{position:absolute;left:50%;top:33px;transform:translateX(-50%);white-space:nowrap;background:rgba(255,255,255,.92);color:#2b1a00;font-weight:700;font-size:13px;padding:1px 7px;border-radius:8px;box-shadow:0 1px 4px rgba(0,0,0,.35)}
